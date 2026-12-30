@@ -1,7 +1,11 @@
 mod models;
 mod todo;
+mod history;
 
 use models::TodoList;
+use history::History;
+use history::Action;
+
 use todo::{
     add_task,
     list_tasks,
@@ -16,47 +20,64 @@ fn main() {
         next_id: 1,
     };
 
-    // Add tasks
-    add_task(&mut todo, String::from("Learn Rust"));
-    add_task(&mut todo, String::from("Learn Python"));
-    add_task(&mut todo, String::from("Read a book"));
+    // Create history
+    let mut history = History::new();
+
+    let task1 = add_task(&mut todo, String::from("Learn Rust"));
+    history.add_action(Action::Add(task1));
+
+    let task2 = add_task(&mut todo, String::from("Learn Python"));
+    history.add_action(Action::Add(task2));
+
+    let task3 = add_task(&mut todo, String::from("Read a book"));
+    history.add_action(Action::Add(task3));
 
     println!("Initial tasks:");
     list_tasks(&todo);
 
-    // Complete task
-    let result = complete_task(&mut todo, 2);
+    
 
-    if result {
+   let result = complete_task(&mut todo, 2);
+
+    match result {
+    Some(old_task) => {
+        history.add_action(Action::Complete(old_task));
         println!("\nTask completed successfully!");
-    } else {
+    }
+    None => {
         println!("\nTask not found!");
     }
+}
 
     println!("\nTasks after completing:");
     list_tasks(&todo);
 
-    // Undo complete
     let undo_result = undo_complete(&mut todo, 2);
 
-    if undo_result {
+    match undo_result {
+    Some(old_task) => {
+        history.add_action(Action::UndoComplete(old_task));
         println!("\nTask completion undone successfully!");
-    } else {
+    }
+    None => {
         println!("\nTask not found!");
+    }
     }
 
     println!("\nTasks after undo complete:");
     list_tasks(&todo);
 
-    // Delete task
+
+
     let delete_result = delete_task(&mut todo, 1);
 
-    if delete_result {
+    match delete_result {
+    Some((deleted_task, index)) => {
+        history.add_action(Action::Delete(deleted_task, index));
         println!("\nTask deleted successfully!");
-    } else {
+    }
+    None => {
         println!("\nTask not found!");
     }
-
-    println!("\nFinal tasks:");
-    list_tasks(&todo);
+}
 }

@@ -1,14 +1,21 @@
 use crate::models::{Task, TaskStatus, TodoList};
 
-pub fn add_task(todo: &mut TodoList, title: String) {
+pub fn add_task(todo: &mut TodoList, title: String) -> Task {
     let task = Task {
         id: todo.next_id,
-        title: title,
+        title,
         status: TaskStatus::Pending,
     };
 
-    todo.tasks.push(task);
+    todo.tasks.push(Task {
+        id: task.id,
+        title: task.title.clone(),
+        status: TaskStatus::Pending,
+    });
+
     todo.next_id += 1;
+
+    task
 }
 pub fn list_tasks(todo: &TodoList) {
     for task in &todo.tasks {
@@ -20,30 +27,44 @@ pub fn list_tasks(todo: &TodoList) {
         );
     }
 }
-pub fn delete_task(todo: &mut TodoList, id: u32) -> bool {
+pub fn delete_task(todo: &mut TodoList, id: u32) -> Option<(Task, usize)> {
     let position = todo.tasks.iter().position(|task| task.id == id);
 
     match position {
         Some(index) => {
-            todo.tasks.remove(index);
-            true
+            let deleted_task = todo.tasks.remove(index);
+            Some((deleted_task, index))
         }
-        None => false,
+        None => None,
     }
 }
-pub fn complete_task(todo: &mut TodoList, id: u32) -> bool {
+pub fn complete_task(todo: &mut TodoList, id: u32) -> Option<Task> {
     if let Some(task) = todo.tasks.iter_mut().find(|task| task.id == id) {
+        let old_task = Task {
+            id: task.id,
+            title: task.title.clone(),
+            status: TaskStatus::Pending,
+        };
+
         task.status = TaskStatus::Completed;
-        true
+
+        Some(old_task)
     } else {
-        false
+        None
     }
 }
-pub fn undo_complete(todo: &mut TodoList, id: u32) -> bool {
+pub fn undo_complete(todo: &mut TodoList, id: u32) -> Option<Task> {
     if let Some(task) = todo.tasks.iter_mut().find(|task| task.id == id) {
+        let old_task = Task {
+            id: task.id,
+            title: task.title.clone(),
+            status: TaskStatus::Completed,
+        };
+
         task.status = TaskStatus::Pending;
-        true
+
+        Some(old_task)
     } else {
-        false
+        None
     }
 }

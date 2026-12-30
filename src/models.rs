@@ -3,6 +3,7 @@ pub enum TaskStatus {
     Pending,
     Completed,
 }
+#[derive(Debug)]
 pub struct Task {
     pub id: u32,
     pub title: String,
