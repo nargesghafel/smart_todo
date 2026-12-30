@@ -1,3 +1,4 @@
+#[derive(Debug)]
 pub enum TaskStatus {
     Pending,
     Completed,

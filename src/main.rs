@@ -1,6 +1,14 @@
 mod models;
+mod todo;
 
-use models::{Task, TaskStatus, TodoList};
+use models::TodoList;
+use todo::{
+    add_task,
+    list_tasks,
+    delete_task,
+    complete_task,
+    undo_complete,
+};
 
 fn main() {
     let mut todo = TodoList {
@@ -8,14 +16,47 @@ fn main() {
         next_id: 1,
     };
 
-    let task = Task {
-        id: todo.next_id,
-        title: String::from("Learn Rust"),
-        status: TaskStatus::Pending,
-    };
+    // Add tasks
+    add_task(&mut todo, String::from("Learn Rust"));
+    add_task(&mut todo, String::from("Learn Python"));
+    add_task(&mut todo, String::from("Read a book"));
 
-    todo.tasks.push(task);
-    todo.next_id += 1;
+    println!("Initial tasks:");
+    list_tasks(&todo);
 
-    println!("Number of tasks: {}", todo.tasks.len());
+    // Complete task
+    let result = complete_task(&mut todo, 2);
+
+    if result {
+        println!("\nTask completed successfully!");
+    } else {
+        println!("\nTask not found!");
+    }
+
+    println!("\nTasks after completing:");
+    list_tasks(&todo);
+
+    // Undo complete
+    let undo_result = undo_complete(&mut todo, 2);
+
+    if undo_result {
+        println!("\nTask completion undone successfully!");
+    } else {
+        println!("\nTask not found!");
+    }
+
+    println!("\nTasks after undo complete:");
+    list_tasks(&todo);
+
+    // Delete task
+    let delete_result = delete_task(&mut todo, 1);
+
+    if delete_result {
+        println!("\nTask deleted successfully!");
+    } else {
+        println!("\nTask not found!");
+    }
+
+    println!("\nFinal tasks:");
+    list_tasks(&todo);
 }
