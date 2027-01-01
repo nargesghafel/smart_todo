@@ -1,83 +1,54 @@
 mod models;
 mod todo;
 mod history;
+mod state;
+mod tools;
+mod ai;
 
-use models::TodoList;
-use history::History;
-use history::Action;
+use std::io::{self, Write};
+use std::sync::{Arc, Mutex};
 
-use todo::{
-    add_task,
-    list_tasks,
-    delete_task,
-    complete_task,
-    undo_complete,
-};
+use crate::state::AppState;
+use dotenvy::dotenv;
 
-fn main() {
-    let mut todo = TodoList {
-        tasks: Vec::new(),
-        next_id: 1,
-    };
+#[tokio::main]
+async fn main() {
+    dotenv().ok();
 
-    // Create history
-    let mut history = History::new();
+    let state = Arc::new(Mutex::new(AppState::new()));
 
-    let task1 = add_task(&mut todo, String::from("Learn Rust"));
-    history.add_action(Action::Add(task1));
+    println!("Welcome to Smart Todo List!");
+    println!("You can enter your tasks in natural language.");
+    println!("Type 'exit' to quit.\n");
 
-    let task2 = add_task(&mut todo, String::from("Learn Python"));
-    history.add_action(Action::Add(task2));
+    loop {
+        print!("You: ");
+        io::stdout().flush().unwrap();
 
-    let task3 = add_task(&mut todo, String::from("Read a book"));
-    history.add_action(Action::Add(task3));
+        let mut user_input = String::new();
 
-    println!("Initial tasks:");
-    list_tasks(&todo);
+        io::stdin()
+            .read_line(&mut user_input)
+            .expect("Failed to read input");
 
-    
+        let user_input = user_input.trim();
 
-   let result = complete_task(&mut todo, 2);
+        if user_input.eq_ignore_ascii_case("exit") {
+            println!("Goodbye!");
+            break;
+        }
 
-    match result {
-    Some(old_task) => {
-        history.add_action(Action::Complete(old_task));
-        println!("\nTask completed successfully!");
+        if user_input.is_empty() {
+            continue;
+        }
+
+        match ai::ask_ai(Arc::clone(&state), user_input).await {
+            Ok(response) => {
+                println!("AI: {}\n", response);
+            }
+            Err(error) => {
+                println!("Error: {}\n", error);
+            }
+        }
     }
-    None => {
-        println!("\nTask not found!");
-    }
-}
-
-    println!("\nTasks after completing:");
-    list_tasks(&todo);
-
-    let undo_result = undo_complete(&mut todo, 2);
-
-    match undo_result {
-    Some(old_task) => {
-        history.add_action(Action::UndoComplete(old_task));
-        println!("\nTask completion undone successfully!");
-    }
-    None => {
-        println!("\nTask not found!");
-    }
-    }
-
-    println!("\nTasks after undo complete:");
-    list_tasks(&todo);
-
-
-
-    let delete_result = delete_task(&mut todo, 1);
-
-    match delete_result {
-    Some((deleted_task, index)) => {
-        history.add_action(Action::Delete(deleted_task, index));
-        println!("\nTask deleted successfully!");
-    }
-    None => {
-        println!("\nTask not found!");
-    }
-}
 }

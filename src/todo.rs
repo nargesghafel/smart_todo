@@ -40,6 +40,10 @@ pub fn delete_task(todo: &mut TodoList, id: u32) -> Option<(Task, usize)> {
 }
 pub fn complete_task(todo: &mut TodoList, id: u32) -> Option<Task> {
     if let Some(task) = todo.tasks.iter_mut().find(|task| task.id == id) {
+        if matches!(&task.status, TaskStatus::Completed) {
+            return None;
+        }
+
         let old_task = Task {
             id: task.id,
             title: task.title.clone(),
@@ -55,6 +59,10 @@ pub fn complete_task(todo: &mut TodoList, id: u32) -> Option<Task> {
 }
 pub fn undo_complete(todo: &mut TodoList, id: u32) -> Option<Task> {
     if let Some(task) = todo.tasks.iter_mut().find(|task| task.id == id) {
+        if matches!(&task.status, TaskStatus::Pending) {
+            return None;
+        }
+
         let old_task = Task {
             id: task.id,
             title: task.title.clone(),
