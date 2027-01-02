@@ -1,9 +1,9 @@
-mod models;
-mod todo;
-mod history;
-mod state;
-mod tools;
 mod ai;
+mod history;
+mod models;
+mod state;
+mod todo;
+mod tools;
 
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
@@ -23,13 +23,23 @@ async fn main() {
 
     loop {
         print!("You: ");
-        io::stdout().flush().unwrap();
+        if let Err(error) = io::stdout().flush() {
+            eprintln!("Failed to flush output: {error}");
+            continue;
+        }
 
         let mut user_input = String::new();
-
-        io::stdin()
-            .read_line(&mut user_input)
-            .expect("Failed to read input");
+        match io::stdin().read_line(&mut user_input) {
+            Ok(0) => {
+                println!("Input closed. Goodbye!");
+                break;
+            }
+            Ok(_) => {}
+            Err(error) => {
+                eprintln!("Failed to read input: {error}");
+                continue;
+            }
+        }
 
         let user_input = user_input.trim();
 

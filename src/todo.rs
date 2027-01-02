@@ -17,16 +17,6 @@ pub fn add_task(todo: &mut TodoList, title: String) -> Task {
 
     task
 }
-pub fn list_tasks(todo: &TodoList) {
-    for task in &todo.tasks {
-        println!(
-            "ID: {} | Title: {} | Status: {:?}",
-            task.id,
-            task.title,
-            task.status
-        );
-    }
-}
 pub fn delete_task(todo: &mut TodoList, id: u32) -> Option<(Task, usize)> {
     let position = todo.tasks.iter().position(|task| task.id == id);
 

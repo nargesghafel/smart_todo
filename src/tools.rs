@@ -5,24 +5,21 @@ use serde_json::json;
 
 use rig::tool::{Tool, ToolContext};
 
+use crate::history::Action;
 use crate::state::AppState;
 use crate::todo::add_task;
-use crate::history::Action;
 use crate::todo::complete_task;
-use crate::todo::undo_complete;
 use crate::todo::delete_task;
-
+use crate::todo::undo_complete;
 
 #[derive(Deserialize)]
 pub struct AddTaskArgs {
     pub title: String,
 }
 
-
 pub struct AddTaskTool {
     pub state: Arc<Mutex<AppState>>,
 }
-
 
 impl Tool for AddTaskTool {
     const NAME: &'static str = "add_task";
@@ -53,8 +50,9 @@ impl Tool for AddTaskTool {
         _context: &mut ToolContext,
         args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
-
-        let mut state = self.state.lock()
+        let mut state = self
+            .state
+            .lock()
             .map_err(|_| std::io::Error::other("AppState lock failed"))?;
 
         let task = add_task(&mut state.todo, args.title);
@@ -81,7 +79,8 @@ impl Tool for ListTasksTool {
     type Error = std::io::Error;
 
     fn description(&self) -> String {
-        "Show all tasks in the user's todo list, including their IDs, titles, and statuses.".to_string()
+        "Show all tasks in the user's todo list, including their IDs, titles, and statuses."
+            .to_string()
     }
 
     fn parameters(&self) -> serde_json::Value {
@@ -97,7 +96,9 @@ impl Tool for ListTasksTool {
         _context: &mut ToolContext,
         _args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
-        let state = self.state.lock()
+        let state = self
+            .state
+            .lock()
             .map_err(|_| std::io::Error::other("AppState lock failed"))?;
 
         if state.todo.tasks.is_empty() {
@@ -109,9 +110,7 @@ impl Tool for ListTasksTool {
         for task in &state.todo.tasks {
             result.push_str(&format!(
                 "ID: {} | Title: {} | Status: {:?}\n",
-                task.id,
-                task.title,
-                task.status
+                task.id, task.title, task.status
             ));
         }
 
@@ -156,7 +155,9 @@ impl Tool for CompleteTaskTool {
         _context: &mut ToolContext,
         args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
-        let mut state = self.state.lock()
+        let mut state = self
+            .state
+            .lock()
             .map_err(|_| std::io::Error::other("AppState lock failed"))?;
 
         match complete_task(&mut state.todo, args.id) {
@@ -165,12 +166,10 @@ impl Tool for CompleteTaskTool {
 
                 Ok(format!("Task {} marked as completed.", args.id))
             }
-            None => {
-                Ok(format!(
-                    "Task {} was not found or is already completed.",
-                    args.id
-                ))
-            }
+            None => Ok(format!(
+                "Task {} was not found or is already completed.",
+                args.id
+            )),
         }
     }
 }
@@ -212,7 +211,9 @@ impl Tool for UndoCompleteTool {
         _context: &mut ToolContext,
         args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
-        let mut state = self.state.lock()
+        let mut state = self
+            .state
+            .lock()
             .map_err(|_| std::io::Error::other("AppState lock failed"))?;
 
         match undo_complete(&mut state.todo, args.id) {
@@ -221,12 +222,10 @@ impl Tool for UndoCompleteTool {
 
                 Ok(format!("Task {} returned to pending status.", args.id))
             }
-            None => {
-                Ok(format!(
-                    "Task {} was not found or is already pending.",
-                    args.id
-                ))
-            }
+            None => Ok(format!(
+                "Task {} was not found or is already pending.",
+                args.id
+            )),
         }
     }
 }
@@ -268,31 +267,82 @@ impl Tool for DeleteTaskTool {
         _context: &mut ToolContext,
         args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
-
         use std::io::{self, Write};
 
         print!("Are you sure? (y/N): ");
         io::stdout().flush()?;
-
         let mut confirmation = String::new();
-        io::stdin().read_line(&mut confirmation)?;
+
+        match io::stdin().read_line(&mut confirmation) {
+            Ok(0) => {
+                return Ok("Deletion cancelled.".to_string());
+            }
+            Ok(_) => {}
+            Err(_) => {
+                return Ok("Could not read confirmation. Deletion cancelled.".to_string());
+            }
+        }
 
         if !matches!(confirmation.trim(), "y" | "Y") {
             return Ok("Deletion cancelled.".to_string());
         }
 
-        let mut state = self.state.lock()
+        let mut state = self
+            .state
+            .lock()
             .map_err(|_| std::io::Error::other("AppState lock failed"))?;
 
         match delete_task(&mut state.todo, args.id) {
             Some((deleted_task, index)) => {
-                state.history.add_action(Action::Delete(deleted_task, index));
+                state
+                    .history
+                    .add_action(Action::Delete(deleted_task, index));
 
                 Ok(format!("Task {} deleted successfully.", args.id))
             }
-            None => {
-                Ok(format!("Task {} was not found.", args.id))
-            }
+            None => Ok(format!("Task {} was not found.", args.id)),
+        }
+    }
+}
+#[derive(Deserialize)]
+pub struct UndoArgs {}
+pub struct UndoTool {
+    pub state: Arc<Mutex<AppState>>,
+}
+impl Tool for UndoTool {
+    const NAME: &'static str = "undo";
+
+    type Args = UndoArgs;
+    type Output = String;
+    type Error = std::io::Error;
+
+    fn description(&self) -> String {
+        "Undo the most recent change to the todo list.".to_string()
+    }
+
+    fn parameters(&self) -> serde_json::Value {
+        json!({
+            "type": "object",
+            "properties": {},
+            "required": []
+        })
+    }
+    async fn call(
+        &self,
+        _context: &mut ToolContext,
+        _args: Self::Args,
+    ) -> Result<Self::Output, Self::Error> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| std::io::Error::other("AppState lock failed"))?;
+
+        let AppState { todo, history } = &mut *state;
+
+        if history.undo(todo) {
+            Ok("The last action was undone successfully.".to_string())
+        } else {
+            Ok("There is no action to undo.".to_string())
         }
     }
 }

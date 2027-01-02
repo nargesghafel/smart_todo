@@ -1,5 +1,5 @@
-use crate::models::TodoList;
 use crate::history::History;
+use crate::models::TodoList;
 
 pub struct AppState {
     pub todo: TodoList,
